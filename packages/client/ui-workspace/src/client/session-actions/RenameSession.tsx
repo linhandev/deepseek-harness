@@ -1,6 +1,6 @@
 /** Rename dialog shared by Session menus, shortcuts, and title double-clicks. */
-import { useCallback, useRef, useState } from 'react'
-import { Button, Modal } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Button, Modal, observeComposition } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type {
   SessionRenameDialogInjected, SessionRenameDialogProps, SessionRenameTarget,
 } from '../contract/slots.ts'
@@ -39,8 +39,19 @@ function RenameForm({ request, renameSession, onSettle, t }: {
   const [draft, setDraft] = useState(request.currentTitle)
   const [renaming, setRenaming] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // IME composition: Enter that commits a composition must not submit.
-  const composingRef = useRef(false)
+  // IME composition: Enter that commits a composition must not submit. The
+  // shared guard also covers the closing keydown some engines deliver after
+  // compositionend (Modal and Menu use the same observer). The dialog is
+  // portaled into this page's document, which is the document observed here.
+  const composition = useRef<ReturnType<typeof observeComposition> | null>(null)
+  useEffect(() => {
+    const observer = observeComposition(document)
+    composition.current = observer
+    return () => {
+      composition.current = null
+      observer.dispose()
+    }
+  }, [])
   const trimmed = draft.trim()
   const blocked = renaming || trimmed === ''
   const close = useCallback((): void => {
@@ -80,10 +91,11 @@ function RenameForm({ request, renameSession, onSettle, t }: {
         disabled={renaming}
         onFocus={(e) => { e.target.select() }}
         onChange={(e) => { setDraft(e.target.value); setError(null) }}
-        onCompositionStart={() => { composingRef.current = true }}
-        onCompositionEnd={() => { composingRef.current = false }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && !composingRef.current) {
+          // The helper reads the DOM KeyboardEvent (nativeEvent.isComposing):
+          // a React SyntheticEvent does not expose isComposing itself.
+          if (composition.current?.guards(e.nativeEvent) === true) return
+          if (e.key === 'Enter') {
             e.preventDefault()
             confirm()
           }
