@@ -264,6 +264,26 @@ describe('SessionRenameDialog', () => {
     expect(renameSession).toHaveBeenCalledWith(sid('one'), 'New')
   })
 
+  it('compositionEnd then Enter without keyup does not submit until the key is released', () => {
+    const renameSession = vi.fn(async () => {})
+    const { ask } = renameDialog(renameSession)
+    ask('one', 'Old')
+    const input = screen.getByLabelText<HTMLInputElement>('会话名称')
+    fireEvent.change(input, { target: { value: 'New' } })
+    // The real failure: compositionend and the confirm Enter arrive without
+    // any key in between, so `ended` must swallow this first Enter.
+    fireEvent.compositionStart(input)
+    fireEvent.compositionEnd(input)
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(renameSession).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog', { name: '重命名会话' })).toBeTruthy()
+    // Releasing the key ends the composition-closing gesture; the next Enter
+    // is a real submit.
+    fireEvent.keyUp(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(renameSession).toHaveBeenCalledWith(sid('one'), 'New')
+  })
+
   it('keeps the dialog open with the rejection surfaced, clears it on edit, and reports a non-Error reason as text', async () => {
     const renameSession = vi.fn<SessionRenameDialogInjected['renameSession']>()
       .mockRejectedValueOnce(new Error('title write failed'))
