@@ -97,6 +97,7 @@ This section explains the design decisions behind the contract and points at the
 | [`src/index.ts`](src/index.ts) | Plugin entry: `SandboxProvider` service, mode/enforcement/policy types, fail-closed error |
 | [`src/escalation.ts`](src/escalation.ts) | Escalation vocabulary: wider-mode ladder, argument validation, denial and hint markers, approval choreography |
 | [`src/roots.ts`](src/roots.ts) | Shared workspace/extra-root validation and backend-specific temporary-area derivation |
+| [`src/seatbelt.ts`](src/seatbelt.ts) | The macOS Seatbelt SBPL profile builder shared by `dsh-sandbox-local` and the exec-host daemon |
 | [`src/remote-policy.ts`](src/remote-policy.ts) | The one derivation of a run policy for another machine |
 
 ### Escalation choreography
@@ -109,7 +110,7 @@ The ladder is a closed table — `read-only` may escalate to `workspace-write` o
 
 ### Loadable from one copied file
 
-An execution host's daemon is one JavaScript file copied to another machine. It bundles this package's entry for `writableRoots` and the runner-failure diagnostics, and [`dsh-util-bwrap`](../../util/bwrap/README.md), which it builds its bwrap argv from, imports `workspaceWritableRoots` from the same entry. The modules that entry reaches therefore raise `HarnessError` from the dependency-free `@deepseek-ai/dsh-error` rather than from `@deepseek-ai/dsh-llm`, whose entry reads its own `package.json` on import.
+An execution host's daemon is one JavaScript file copied to another machine. It bundles this package's entry for `writableRoots`, `seatbeltProfileArgs` and the runner-failure diagnostics, and [`dsh-util-bwrap`](../../util/bwrap/README.md), which it builds its bwrap argv from, imports `workspaceWritableRoots` from the same entry. The modules that entry reaches therefore raise `HarnessError` from the dependency-free `@deepseek-ai/dsh-error` rather than from `@deepseek-ai/dsh-llm`, whose entry reads its own `package.json` on import.
 
 ### The run policy of another machine
 

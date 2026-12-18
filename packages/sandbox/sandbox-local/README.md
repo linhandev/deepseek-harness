@@ -97,7 +97,7 @@ Each runner's kernel speaks its own denial dialect, carried on every wrap as `de
 | File | Role |
 |---|---|
 | [`src/index.ts`](src/index.ts) | Plugin entry: runner chain selection, functional probes, per-call wrap, ACL grant lifecycle |
-| [`src/profiles.ts`](src/profiles.ts) | Landlock grant and Seatbelt SBPL profile builders; the bwrap profile comes from `dsh-util-bwrap` |
+| [`src/profiles.ts`](src/profiles.ts) | Landlock grant builder; the bwrap profile comes from `dsh-util-bwrap` and the Seatbelt SBPL profile from `dsh-sandbox` |
 
 </details>
 

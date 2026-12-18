@@ -97,6 +97,7 @@ kind: "package-reference"
 | [`src/index.ts`](src/index.ts) | 插件入口：`SandboxProvider` 服务、模式/强制执行/策略类型、故障关闭错误 |
 | [`src/escalation.ts`](src/escalation.ts) | 升权词汇：更宽模式阶梯、参数校验、拒绝与提示标记、审批编排 |
 | [`src/roots.ts`](src/roots.ts) | 共享的工作区和额外根目录验证，以及后端特定的临时区域推导 |
+| [`src/seatbelt.ts`](src/seatbelt.ts) | 由 `dsh-sandbox-local` 与执行主机守护进程共享的 macOS Seatbelt SBPL profile 构建器 |
 | [`src/remote-policy.ts`](src/remote-policy.ts) | 另一台机器上运行策略的唯一推导 |
 
 ### 升权编排
@@ -109,7 +110,7 @@ kind: "package-reference"
 
 ### 可从单个拷贝文件加载
 
-执行主机的守护进程是拷贝到另一台机器上的单个 JavaScript 文件。它为 `writableRoots` 与运行器失败诊断打包本包的入口，而它构建 bwrap argv 所用的 [`dsh-util-bwrap`](../../util/bwrap/README.zh.md) 也从同一入口导入 `workspaceWritableRoots`。因此该入口所到达的模块从无依赖的 `@deepseek-ai/dsh-error` 抛出 `HarnessError`，而不是从 `@deepseek-ai/dsh-llm`——后者的入口在导入时会读取自己的 `package.json`。
+执行主机的守护进程是拷贝到另一台机器上的单个 JavaScript 文件。它为 `writableRoots`、`seatbeltProfileArgs` 与运行器失败诊断打包本包的入口，而它构建 bwrap argv 所用的 [`dsh-util-bwrap`](../../util/bwrap/README.zh.md) 也从同一入口导入 `workspaceWritableRoots`。因此该入口所到达的模块从无依赖的 `@deepseek-ai/dsh-error` 抛出 `HarnessError`，而不是从 `@deepseek-ai/dsh-llm`——后者的入口在导入时会读取自己的 `package.json`。
 
 ### 另一台机器的运行策略
 

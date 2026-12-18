@@ -47,9 +47,11 @@ export interface ExecHostInfo {
 
 /**
  * A runner a daemon can select to confine a run's commands, in the same vocabulary as the local sandbox backends.
- * This version ships `bwrap` only; a daemon on a host with no usable runner reports none.
+ * Linux daemons select `bwrap` and macOS daemons select the system `seatbelt` runner; `landlock` stays in the shared
+ * vocabulary even though the daemon artifact cannot carry its launcher, and a daemon on a host with no usable runner
+ * reports none.
  */
-export type ExecHostSandboxRunner = 'bwrap' | 'landlock'
+export type ExecHostSandboxRunner = 'bwrap' | 'landlock' | 'seatbelt'
 
 /**
  * Whether a daemon can wrap a confined run's commands: `full` when a usable runner covers every promised file effect of

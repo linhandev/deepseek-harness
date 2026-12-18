@@ -21,8 +21,8 @@
   en: 777a5ab10e488e06
   zh: 8abae1cb929baae5
 /deepseek-ai-dsh-exec-host/use-this-package/registry-and-execution:
-  en: 76ed20f414a61812
-  zh: 9ee36e3a0e940fb3
+  en: 42201d2ff291ed37
+  zh: 258793b5b2cf26fb
 /deepseek-ai-dsh-exec-host/use-this-package/cancellation-and-failures:
   en: 01179cdf1a4ccb98
   zh: 94877a2d704be434
@@ -30,8 +30,8 @@
   en: 7f480e7e5881065e
   zh: 691b42565bf7d21f
 /deepseek-ai-dsh-exec-host/use-this-package/execution-daemon:
-  en: 39a29431f11b44ca
-  zh: 7f6aa0e78c602307
+  en: 6180f87317f979ba
+  zh: fc2f510ddfc18ede
 /deepseek-ai-dsh-exec-host/understand-the-implementation:
   en: bdc73194c0dc54ee
   zh: fe80493926fd27f5
@@ -45,8 +45,8 @@
   en: 4f912e6f343086de
   zh: e47433bfe6f08594
 /deepseek-ai-dsh-exec-host/known-limitations-and-deferred-work:
-  en: e9069ffc237db6af
-  zh: d6c0bada5e8b967f
+  en: b0374af6560a0818
+  zh: ff084234d0f5b325
 /deepseek-ai-dsh-exec-host/known-limitations-and-deferred-work/dev-note:
   en: 5e19906a3406b890
   zh: 8fefcc69bb469071
