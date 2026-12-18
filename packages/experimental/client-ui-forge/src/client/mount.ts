@@ -57,7 +57,7 @@ import type { WorktreeRequestResult } from './WorktreeNameDialog.tsx'
 import { createWorktreePrefixChoice } from './worktree-prefix-store.ts'
 import { WorktreeProgress, type WorktreeProgressInjected } from './WorktreeProgress.tsx'
 import { WorktreeSettings } from './WorktreeSettings.tsx'
-import { WorktreeSettingsForm, type WorktreeSettings as WorktreeSettingsFields } from './worktree-settings-form.ts'
+import { WorktreeSettingsForm, type WorktreeChoice, type WorktreeSettings as WorktreeSettingsFields } from './worktree-settings-form.ts'
 import { WorktreeToggle, type WorktreeToggleInjected } from './WorktreeToggle.tsx'
 
 /**
@@ -463,6 +463,11 @@ function registerUi(ctx: Context): void {
     }
   }
   const prefixChoice = createWorktreePrefixChoice()
+  const worktreeConfig = ctx.configForms.get<WorktreeSettingsFields>(WORKTREE_NS)
+  const saveChoice = (workspaceId: string, choice: WorktreeChoice): void => {
+    void worktreeConfig.mutate([{ op: 'set', path: ['workspaceChoices', workspaceId], value: { enabled: choice.enabled, from: choice.from } }])
+      .catch((error: unknown) => { console.warn('worktree choice save failed:', error) })
+  }
   /** Request a worktree; a refused branch name goes back to the naming dialog, any other failure to a toast. */
   const requestWorktree = async (sessionId: SessionId, from: string | null, name: string | null): Promise<WorktreeRequestResult> => {
     const result = await ctx.remote.forgePanel.requestWorktree(sessionId, from, name)
@@ -496,7 +501,8 @@ function registerUi(ctx: Context): void {
   const worktreeFace = (sessionId: SessionId): WorktreeToggleInjected => {
     const store = storesOf(sessionId)
     return {
-      hooks: { panel: store.panel.hooks.panel },
+      hooks: { panel: store.panel.hooks.panel, worktreeConfig },
+      saveChoice,
       request: async (from, name) => await requestWorktree(sessionId, from, name),
       prefixChoice,
       cancel: async () => settled(await ctx.remote.forgePanel.cancelWorktree(sessionId), 'toast.worktreeFailed',
@@ -574,7 +580,7 @@ function registerUi(ctx: Context): void {
     notices, settled, nameOf, openLink, copyText, copyPath, locale, quoteReview: addReviewToInput, quoteThread: addThreadToInput,
     hostSettings: FORGE_BUNDLE,
   })
-  const worktreeSettings = new WorktreeSettingsForm(ctx.configForms.get<WorktreeSettingsFields>(WORKTREE_NS))
+  const worktreeSettings = new WorktreeSettingsForm(worktreeConfig)
   ctx.effect(() => () => { worktreeSettings.dispose() }, 'forge-panel: worktree settings form')
   ctx.slots.inject('plugins.row.config', () => ctx.slots.register({
     name: 'plugins.row.config', key: WORKTREE_ROW_KEY, locale: NS, inject: () => worktreeSettings.inject(),

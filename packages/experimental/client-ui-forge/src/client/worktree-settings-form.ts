@@ -2,15 +2,28 @@
 import { SettingsFormModel, type SettingsFieldState, type SettingsFormActions, type SettingsFormScope,
   type SettingsFormShell } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type { ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
+
+/** One workspace's remembered New worktree choice. */
+export interface WorktreeChoice {
+  readonly enabled: boolean
+  readonly from: string | null
+}
 
 /** The volatile fields of the worktree service's Config. */
 export interface WorktreeSettings {
   retainOnArchive: boolean
+  rememberNewSessionChoice: boolean
+  workspaceChoices: Readonly<Record<string, WorktreeChoice>>
 }
+
+/** Snapshot of the worktree service's config form. */
+export type WorktreeConfigSnapshot = ConfigFormSnapshot<WorktreeSettings>
 
 /** Current drafts and the shared form status. */
 export interface WorktreeFormState extends SettingsFormShell {
   retainOnArchive: SettingsFieldState
+  rememberNewSessionChoice: SettingsFieldState
 }
 
 /** Registration-side form observable and edit callbacks. */
@@ -29,8 +42,16 @@ export class WorktreeSettingsForm {
       field: 'retainOnArchive',
       format: value => value === true ? 'true' : 'false',
       parse: text => text === 'true' ? { kind: 'set', value: true } : text === 'false' ? { kind: 'set', value: false } : undefined,
+    }, {
+      field: 'rememberNewSessionChoice',
+      format: value => value === true ? 'true' : 'false',
+      parse: text => text === 'true' ? { kind: 'set', value: true } : text === 'false' ? { kind: 'set', value: false } : undefined,
     }])
-    this.state = this.form.bind(() => ({ ...this.form.shell(), retainOnArchive: this.form.field('retainOnArchive') }))
+    this.state = this.form.bind(() => ({
+      ...this.form.shell(),
+      retainOnArchive: this.form.field('retainOnArchive'),
+      rememberNewSessionChoice: this.form.field('rememberNewSessionChoice'),
+    }))
   }
 
   /**

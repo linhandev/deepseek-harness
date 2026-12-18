@@ -1,12 +1,12 @@
 /** New Session option: start the Session in a new worktree, on a chosen or generated branch, from a local or remote branch. */
 
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   IconBranchOutlineRegular, IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconEditOutlineRegular, IconPlusOutlineRegular,
   Menu, MenuItemButton, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import type { HostObservable, InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { branchLabel, LOCAL_REF_PREFIX, REMOTE_REF_PREFIX } from '../branch-name.ts'
@@ -14,13 +14,18 @@ import type { ForgeBaseBranch, ForgePanelState, ForgeWorktreeBases, ForgeWorktre
 import { branchSearchStatus, useBranchSearch } from './branch-search.tsx'
 import type { NS } from './locales.ts'
 import type { PanelSnapshot } from './source.ts'
+import type { WorktreeChoice, WorktreeConfigSnapshot } from './worktree-settings-form.ts'
 import { WorktreeNameDialog, type WorktreePrefixChoice, type WorktreeRequestResult } from './WorktreeNameDialog.tsx'
 import css from './WorktreeToggle.module.css'
 
 /** Business face of the New Session option. */
 export interface WorktreeToggleInjected {
   /** Panel snapshot of the Session; the renderer binds it as `usePanel`. */
-  readonly hooks: { readonly panel: HostObservable<PanelSnapshot> }
+  readonly hooks: {
+    readonly panel: HostObservable<PanelSnapshot>
+    readonly worktreeConfig: HostObservable<WorktreeConfigSnapshot>
+  }
+  readonly saveChoice: (workspaceId: string, choice: WorktreeChoice) => void
   /**
    * Request a worktree from a base on a branch name, replacing an open request.
    * @param from - full name of a local or remote-tracking base branch, or null for HEAD.
@@ -45,7 +50,7 @@ export interface WorktreeToggleInjected {
 }
 
 /** Full props of the New Session option. */
-export type WorktreeToggleProps = InjectFace<WorktreeToggleInjected> & PropsLocale<typeof NS>
+export type WorktreeToggleProps = InjectFace<WorktreeToggleInjected> & PropsLocale<typeof NS> & PropsRuntime<'conversation.hero.options'>
 
 type Translate = WorktreeToggleProps['t']
 
@@ -260,17 +265,43 @@ function optionOf(state: ForgePanelState | null): {
  * @returns the option, or nothing outside a known Git checkout, once a turn started,
  * the request settled, or no worktree service is mounted.
  */
-export function WorktreeToggle({ usePanel, request, prefixChoice, cancel, bases, t }: WorktreeToggleProps): ReactNode {
+export function WorktreeToggle({
+  usePanel, useWorktreeConfig, request, prefixChoice, cancel, bases, saveChoice, useWorkspaces, sessionId, t,
+}: WorktreeToggleProps): ReactNode {
   const state = usePanel(snapshot => snapshot.state)
+  const config = useWorktreeConfig(value => value)
+  const workspaceId = useWorkspaces(view => view.items.find(item => item.sessionIds.includes(sessionId))?.workspaceId)
   const [pending, setPending] = useState<boolean | null>(null)
   const [naming, setNaming] = useState(false)
+  const hydrated = useRef(new Set<string>())
   const option = optionOf(state)
   const currentRef = option === undefined || option.current === null ? null : `${LOCAL_REF_PREFIX}${option.current}`
   const from = state === null || state.worktree.request === null ? currentRef : state.worktree.request.from
   const name = state?.worktree.request?.name ?? null
+  const remember = config.status === 'ready' && config.value?.rememberNewSessionChoice === true
+  const savedChoice = workspaceId === undefined || config.status !== 'ready' ? undefined : config.value?.workspaceChoices?.[workspaceId]
+  const rememberChoice = useCallback((choice: WorktreeChoice): void => {
+    if (workspaceId !== undefined && remember) saveChoice(workspaceId, choice)
+  }, [workspaceId, remember, saveChoice])
+  useEffect(() => {
+    if (state === null || workspaceId === undefined || config.status !== 'ready' || config.value?.rememberNewSessionChoice !== true) return
+    const key = `${sessionId}:${workspaceId}`
+    if (hydrated.current.has(key)) return
+    const current = optionOf(state)
+    if (current === undefined || current.blocker !== null) return
+    hydrated.current.add(key)
+    if (state.worktree.request !== null || state.worktree.creation !== null) return
+    const saved = config.value.workspaceChoices?.[workspaceId]
+    if (saved?.enabled !== true) return
+    void request(saved.from, null)
+  }, [state, workspaceId, sessionId, config, request])
   const submitName = useCallback((next: string | null): Promise<WorktreeRequestResult> => request(from, next), [from, request])
   const closeNaming = useCallback((): void => { setNaming(false) }, [])
-  const chooseBase = useCallback((ref: string): void => { void request(ref, name) }, [name, request])
+  const chooseBase = useCallback((ref: string): void => {
+    void request(ref, name).then((result) => {
+      if (result === 'accepted') rememberChoice({ enabled: true, from: ref })
+    })
+  }, [name, request, rememberChoice])
   const openNaming = useCallback((): void => { setNaming(true) }, [])
   if (state === null || option === undefined) return null
   const held = state.worktree.creation !== null
@@ -282,8 +313,20 @@ export function WorktreeToggle({ usePanel, request, prefixChoice, cancel, bases,
   const branchText = requested ? requestedText : current
   const branchTip = requested || option.current === null ? branchText : t('worktree.currentBranchTip', { branch: option.current })
   const change = (checked: boolean): void => {
+    const base = remember && savedChoice !== undefined ? savedChoice.from : currentRef
     setPending(checked)
-    void (checked ? request(currentRef, null) : cancel()).then(() => { setPending(null) })
+    if (checked) {
+      void request(base, null).then((result) => {
+        setPending(null)
+        if (result === 'accepted') rememberChoice({ enabled: true, from: base })
+      })
+    } else {
+      const lastFrom = state.worktree.request !== null ? state.worktree.request.from : savedChoice !== undefined ? savedChoice.from : null
+      void cancel().then((accepted) => {
+        setPending(null)
+        if (accepted) rememberChoice({ enabled: false, from: lastFrom })
+      })
+    }
   }
   return (
     <span className={css.root} data-forge-worktree="">

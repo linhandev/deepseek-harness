@@ -7,6 +7,8 @@ export const NS = 'forgePanel'
 export const zh = {
   'settings.retainOnArchive.title': '归档时不删除工作树',
   'settings.retainOnArchive.description': '开启后，归档会话时保留它创建的工作树；关闭时，干净且无人引用的工作树会被删除，分支和提交仍然保留。',
+  'settings.rememberNewSessionChoice.title': '按工作区记住工作树选择',
+  'settings.rememberNewSessionChoice.description': '开启后，工作区的新会话沿用该工作区上次的选择：是否勾选“新建工作树”以及基点分支；没有保存过选择的工作区保持默认：不勾选、基于当前分支。',
   'settings.unavailable': '工作树设置不可用。',
   'settings.readOnly': '此部署以只读方式保存设置。',
   'settings.saveFailed': '此部署未接受这些值，已保留以便修改。',
@@ -709,6 +711,8 @@ export type ForgePanelKey = keyof typeof zh
 export const en: Record<ForgePanelKey, string> = {
   'settings.retainOnArchive.title': 'Keep worktrees when archiving',
   'settings.retainOnArchive.description': 'When on, archiving a Session keeps the worktree it created; when off, a clean, unreferenced worktree is removed while its branch and commits remain.',
+  'settings.rememberNewSessionChoice.title': 'Remember worktree choice per workspace',
+  'settings.rememberNewSessionChoice.description': 'When on, a new Session in a workspace reuses that workspace\'s last New worktree choice: whether it was checked and its base branch. Workspaces without a saved choice keep the defaults: unchecked, from the current branch.',
   'settings.unavailable': 'Worktree settings are unavailable.',
   'settings.readOnly': 'This deployment stores settings read-only.',
   'settings.saveFailed': 'The deployment did not accept these values; they were left for you to correct.',
@@ -1415,6 +1419,8 @@ declare module '@deepseek-ai/dsh-client-ui-slots/client' {
 export const ja: Record<ForgePanelKey, string> = {
   'settings.retainOnArchive.title': 'アーカイブ時にワークツリーを残す',
   'settings.retainOnArchive.description': 'オンにすると、セッションをアーカイブしてもそのセッションが作成したワークツリーを残します。オフにすると、クリーンで参照されていないワークツリーは削除され、ブランチとコミットは残ります。',
+  'settings.rememberNewSessionChoice.title': 'ワークスペースごとにワークツリーの選択を記憶',
+  'settings.rememberNewSessionChoice.description': 'オンにすると、ワークスペースの新しいセッションはそのワークスペースで最後に選んだ「新しいワークツリー」の選択（チェックの有無と基点ブランチ）を引き継ぎます。保存された選択がないワークスペースは従来どおり、未チェック、現在のブランチを基点にします。',
   'settings.unavailable': 'ワークツリー設定を利用できません。',
   'settings.readOnly': 'このデプロイでは設定は読み取り専用で保存されます。',
   'settings.saveFailed': 'このデプロイでは値が受け入れられませんでした。修正のために値はそのまま残されています。',
@@ -2114,6 +2120,8 @@ export const ja: Record<ForgePanelKey, string> = {
 export const es: Record<ForgePanelKey, string> = {
   'settings.retainOnArchive.title': 'Conservar los árboles de trabajo al archivar',
   'settings.retainOnArchive.description': 'Si está activado, archivar una sesión conserva el árbol de trabajo que creó; si está desactivado, un árbol de trabajo limpio y sin referencias se elimina, y la rama y sus commits se conservan.',
+  'settings.rememberNewSessionChoice.title': 'Recordar la elección del árbol de trabajo por espacio de trabajo',
+  'settings.rememberNewSessionChoice.description': 'Si está activado, una sesión nueva en un espacio de trabajo reutiliza la última elección de «Nuevo árbol de trabajo» de ese espacio: si estaba marcado y su rama base. Los espacios sin una elección guardada mantienen los valores predeterminados: sin marcar, desde la rama actual.',
   'settings.unavailable': 'La configuración del árbol de trabajo no está disponible.',
   'settings.readOnly': 'Esta implementación guarda la configuración en modo de solo lectura.',
   'settings.saveFailed': 'La implementación no aceptó estos valores; se dejaron para que los corrijas.',
@@ -2813,6 +2821,8 @@ export const es: Record<ForgePanelKey, string> = {
 export const fr: Record<ForgePanelKey, string> = {
   'settings.retainOnArchive.title': 'Conserver les arbres de travail à l’archivage',
   'settings.retainOnArchive.description': 'Activé, l’archivage d’une session conserve l’arbre de travail qu’elle a créé ; désactivé, un arbre de travail propre et non référencé est supprimé, la branche et ses commits restant conservés.',
+  'settings.rememberNewSessionChoice.title': 'Mémoriser le choix d’arbre de travail par espace de travail',
+  'settings.rememberNewSessionChoice.description': 'Activé, une nouvelle session dans un espace de travail reprend le dernier choix « Nouvel arbre de travail » de cet espace : coché ou non et branche de base. Les espaces sans choix enregistré conservent les valeurs par défaut : non coché, depuis la branche actuelle.',
   'settings.unavailable': 'Les paramètres de l’arbre de travail sont indisponibles.',
   'settings.readOnly': 'Ce déploiement enregistre les paramètres en lecture seule.',
   'settings.saveFailed': 'Le déploiement n’a pas accepté ces valeurs ; elles ont été laissées pour correction.',
@@ -3512,6 +3522,8 @@ export const fr: Record<ForgePanelKey, string> = {
 export const de: Record<ForgePanelKey, string> = {
   'settings.retainOnArchive.title': 'Arbeitsbäume beim Archivieren behalten',
   'settings.retainOnArchive.description': 'Eingeschaltet behält das Archivieren einer Sitzung den von ihr erstellten Arbeitsbaum; ausgeschaltet wird ein sauberer, nicht referenzierter Arbeitsbaum entfernt, während Branch und Commits erhalten bleiben.',
+  'settings.rememberNewSessionChoice.title': 'Arbeitsbaum-Auswahl pro Arbeitsbereich merken',
+  'settings.rememberNewSessionChoice.description': 'Eingeschaltet übernimmt eine neue Sitzung in einem Arbeitsbereich die letzte Auswahl „Neuer Arbeitsbaum“ dieses Arbeitsbereichs: ob er markiert war und sein Basis-Branch. Arbeitsbereiche ohne gespeicherte Auswahl behalten die Standardwerte: nicht markiert, vom aktuellen Branch.',
   'settings.unavailable': 'Die Arbeitsbaum-Einstellungen sind nicht verfügbar.',
   'settings.readOnly': 'Diese Bereitstellung speichert Einstellungen schreibgeschützt.',
   'settings.saveFailed': 'Die Bereitstellung hat diese Werte nicht übernommen; sie wurden zur Korrektur belassen.',
@@ -4211,6 +4223,8 @@ export const de: Record<ForgePanelKey, string> = {
 export const ru: Record<ForgePanelKey, string> = {
   'settings.retainOnArchive.title': 'Сохранять рабочие деревья при архивации',
   'settings.retainOnArchive.description': 'Если включено, при архивации сессии созданное ею рабочее дерево сохраняется; если выключено, чистое рабочее дерево без ссылок удаляется, а ветка и коммиты остаются.',
+  'settings.rememberNewSessionChoice.title': 'Запоминать выбор рабочего дерева для каждого рабочего пространства',
+  'settings.rememberNewSessionChoice.description': 'Если включено, новая сессия в рабочем пространстве повторяет последний выбор «Новое рабочее дерево» для этого пространства: был ли установлен флажок и какова базовая ветка. Пространства без сохранённого выбора сохраняют значения по умолчанию: флажок снят, от текущей ветки.',
   'settings.unavailable': 'Настройки рабочего дерева недоступны.',
   'settings.readOnly': 'В этом развёртывании настройки сохраняются только для чтения.',
   'settings.saveFailed': 'Развёртывание не приняло эти значения; они оставлены для исправления.',
@@ -4910,6 +4924,8 @@ export const ru: Record<ForgePanelKey, string> = {
 export const pt: Record<ForgePanelKey, string> = {
   'settings.retainOnArchive.title': 'Manter árvores de trabalho ao arquivar',
   'settings.retainOnArchive.description': 'Quando ativado, arquivar uma sessão mantém a árvore de trabalho que ela criou; quando desativado, uma árvore de trabalho limpa e sem referências é removida, e o ramo e os commits permanecem.',
+  'settings.rememberNewSessionChoice.title': 'Lembrar a escolha da árvore de trabalho por espaço de trabalho',
+  'settings.rememberNewSessionChoice.description': 'Quando ativado, uma nova sessão em um espaço de trabalho reutiliza a última escolha de «Nova árvore de trabalho» desse espaço: se estava marcada e sua ramificação base. Espaços sem escolha salva mantêm os padrões: desmarcado, a partir da ramificação atual.',
   'settings.unavailable': 'As configurações da árvore de trabalho não estão disponíveis.',
   'settings.readOnly': 'Esta implantação guarda as configurações apenas para leitura.',
   'settings.saveFailed': 'A implantação não aceitou estes valores; eles foram mantidos para correção.',
