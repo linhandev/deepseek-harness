@@ -9074,7 +9074,7 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   },
   {
     name: 'ExecHostSandboxRunner',
-    declaration: 'export type ExecHostSandboxRunner = \'bwrap\' | \'landlock\';',
+    declaration: 'export type ExecHostSandboxRunner = \'bwrap\' | \'landlock\' | \'seatbelt\';',
   },
   {
     name: 'ExecHostTransport',

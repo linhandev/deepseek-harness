@@ -8,7 +8,7 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { SandboxInvalidRootError, canonicalPath } from '@deepseek-ai/dsh-sandbox'
+import { SandboxInvalidRootError, canonicalPath, seatbeltProfileArgs } from '@deepseek-ai/dsh-sandbox'
 import type { ConfinedSandboxMode } from '@deepseek-ai/dsh-sandbox'
 import { bwrapProfileArgs } from '@deepseek-ai/dsh-util-bwrap'
 import { SANDBOX_UNAVAILABLE } from '../src/errors.ts'
@@ -30,6 +30,7 @@ function workspace(): string {
 }
 
 const full = { runners: ['bwrap'], enforcement: 'full' } as const
+const seatbelt = { runners: ['seatbelt'], enforcement: 'full' } as const
 const none = { runners: [], enforcement: 'none' } as const
 
 function confined(mode: ConfinedSandboxMode = 'workspace-write', root = workspace()): ConfinedRun {
@@ -38,9 +39,16 @@ function confined(mode: ConfinedSandboxMode = 'workspace-write', root = workspac
   return resolved
 }
 
+function seatbeltConfined(mode: ConfinedSandboxMode = 'workspace-write', root = workspace()): ConfinedRun {
+  const resolved = runSandbox({ mode, workspaceRoot: root }, seatbelt, root)
+  if (resolved.mode === 'danger-full-access') throw new Error('a confined policy resolved unconfined')
+  return resolved
+}
+
 describe('sandbox capability', () => {
   it('probes the platform runners the daemon can carry and reports the rest unusable', () => {
     expect(typeof probeRunner('bwrap')).toBe('boolean')
+    expect(typeof probeRunner('seatbelt')).toBe('boolean')
     // The daemon artifact carries no native launcher, so this runner never confines a run there.
     expect(probeRunner('landlock')).toBe(false)
   })
@@ -48,8 +56,10 @@ describe('sandbox capability', () => {
   it('lists the usable runners of the platform and calls enforcement full exactly when one is usable', () => {
     expect(sandboxCapability('linux', () => true)).toEqual({ runners: ['bwrap'], enforcement: 'full' })
     expect(sandboxCapability('linux', () => false)).toEqual({ runners: [], enforcement: 'none' })
+    expect(sandboxCapability('darwin', () => true)).toEqual({ runners: ['seatbelt'], enforcement: 'full' })
+    expect(sandboxCapability('darwin', () => false)).toEqual({ runners: [], enforcement: 'none' })
     // A platform with no candidate runner confines nothing, whatever the probe would say.
-    expect(sandboxCapability('darwin', () => true)).toEqual({ runners: [], enforcement: 'none' })
+    expect(sandboxCapability('win32', () => true)).toEqual({ runners: [], enforcement: 'none' })
   })
 
   it('probes this process platform for the capability the handshake reports', () => {
@@ -96,7 +106,8 @@ describe('run policy resolution', () => {
     expect(run).toMatchObject({ mode: 'workspace-write', enforcement: 'none', runner: undefined, workspaceRoot: root })
     expect(run.writableRoots).toContain(root)
     const refusal = `sandbox mode "workspace-write" is requested on a ${process.platform} daemon, which has no usable sandbox runner; `
-      + 'refusing to run the command unconfined. Install bubblewrap on that host, or switch the caller to danger-full-access.'
+      + 'refusing to run the command unconfined. Install bubblewrap (Linux) or ensure sandbox-exec is usable (macOS), '
+      + 'or switch the caller to danger-full-access.'
     expect(() => confinedExec(['bash', '-c', 'true'], run)).toThrow(refusal)
     expect(() => confinedExec(['bash', '-c', 'true'], run)).toThrow(expect.objectContaining({ code: SANDBOX_UNAVAILABLE }))
   })
@@ -133,6 +144,21 @@ describe('one run command', () => {
     })
   })
 
+  it('wraps a macOS run with the system sandbox-exec and the shared Seatbelt profile', () => {
+    const run = seatbeltConfined('workspace-write')
+    const command = confinedExec(['bash', '-c', 'true'], run)
+    expect(command?.run).toMatchObject({ mode: 'workspace-write', enforcement: 'full', runner: 'seatbelt' })
+    expect(command?.wrap).toEqual({
+      argv: ['sandbox-exec', ...seatbeltProfileArgs({ mode: 'workspace-write', workspaceRoot: run.workspaceRoot }), '--', 'bash', '-c', 'true'],
+      enforcement: 'full',
+      denialSignatures: ['operation not permitted'],
+      runnerFailureRules: [{ fatalSignatures: ['sandbox-exec: '] }],
+    })
+    expect(command === undefined ? undefined : execFacts(command, run, 0, '')).toEqual({
+      mode: 'workspace-write', enforcement: 'full', denied: false,
+    })
+  })
+
   it('classifies a refused file effect by the runner dialect, and only for a non-zero exit', () => {
     const run = confined('read-only')
     const command = confinedExec(['bash', '-c', 'touch /etc/x'], run)
@@ -142,6 +168,27 @@ describe('one run command', () => {
     expect(command === undefined ? undefined : execFacts(command, run, 0, 'read-only file system')).toEqual({
       mode: 'read-only', enforcement: 'full', denied: false,
     })
+  })
+
+  it('classifies a Seatbelt denial by its EPERM dialect', () => {
+    const run = seatbeltConfined('workspace-write')
+    const command = confinedExec(['bash', '-c', 'touch /outside/x'], run)
+    expect(command === undefined ? undefined : execFacts(command, run, 1, 'bash: /outside/x: Operation not permitted')).toEqual({
+      mode: 'workspace-write', enforcement: 'full', denied: true,
+    })
+    expect(command === undefined ? undefined : execFacts(command, run, 0, 'operation not permitted')).toEqual({
+      mode: 'workspace-write', enforcement: 'full', denied: false,
+    })
+  })
+
+  it('attributes a sandbox-exec profile refusal to the Seatbelt runner, never to the command', () => {
+    const run = seatbeltConfined('read-only')
+    const command = confinedExec(['bash', '-c', 'true'], run)
+    const failure = command === undefined ? undefined : runnerFailure(command, 1, 'sandbox-exec: sandbox_apply: Operation not permitted')
+    expect(failure).toMatchObject({ code: SANDBOX_UNAVAILABLE })
+    expect(failure?.message).toContain('the seatbelt runner failed before the command ran under sandbox mode "read-only"')
+    expect(command === undefined ? undefined : runnerFailure(command, 1, 'bash: command failed')).toBeUndefined()
+    expect(command === undefined ? undefined : runnerFailure(command, 0, 'sandbox-exec: ')).toBeUndefined()
   })
 
   it('attributes a runner that refused its profile to the runner, never to the command', () => {

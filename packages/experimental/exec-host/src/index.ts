@@ -76,7 +76,7 @@ const configSchema = z.object({
 
 const versionSchema = z.object({ major: z.number().int().nonnegative(), minor: z.number().int().nonnegative() })
 const capabilitySchema = z.object({
-  runners: z.array(z.enum(['bwrap', 'landlock'])), enforcement: z.enum(['full', 'none']),
+  runners: z.array(z.enum(['bwrap', 'landlock', 'seatbelt'])), enforcement: z.enum(['full', 'none']),
 })
 const daemonSchema = z.object({
   version: z.string().min(1), node: z.string().min(1), platform: z.string().min(1), path: z.string().min(1),

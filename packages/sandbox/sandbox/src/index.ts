@@ -29,6 +29,7 @@ export type {
   SandboxEscalationErrorCode,
 } from './escalation.ts'
 export { canonicalPath, workspaceWritableRoots, writableRoots, SandboxInvalidRootError } from './roots.ts'
+export { seatbeltProfileArgs } from './seatbelt.ts'
 export { remoteSandboxPolicy } from './remote-policy.ts'
 
 /**

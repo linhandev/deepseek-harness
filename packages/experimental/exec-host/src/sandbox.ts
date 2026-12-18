@@ -1,14 +1,15 @@
 /**
  * Sandbox negotiation and enforcement for the executing daemon: which runners this host can select, what one run's
  * policy becomes on that host, how a command's wrap is built and classified, and the coded failures a refusal carries.
- * Every bwrap argv comes from `@deepseek-ai/dsh-util-bwrap`, which `@deepseek-ai/dsh-sandbox-local` also builds its bwrap
- * rung from, so a remote run confines a command exactly as a local one.
+ * Every bwrap argv comes from `@deepseek-ai/dsh-util-bwrap` and every Seatbelt profile from `seatbeltProfileArgs` in
+ * `@deepseek-ai/dsh-sandbox`, the same builders the local provider uses, so a remote run confines a command exactly as
+ * a local one.
  *
  * @module
  */
 
 import { spawnSync } from 'node:child_process'
-import { classifyRunnerFailure, matchesSignature, writableRoots } from '@deepseek-ai/dsh-sandbox'
+import { classifyRunnerFailure, matchesSignature, seatbeltProfileArgs, writableRoots } from '@deepseek-ai/dsh-sandbox'
 import type {
   ConfinedArgv, ConfinedSandboxMode, SandboxExecutionPolicy, SandboxPolicy,
 } from '@deepseek-ai/dsh-sandbox'
@@ -20,11 +21,19 @@ import type {
 /**
  * Candidate runners per daemon platform, in preference order. A platform the table does not name has no candidate, so a
  * confined run's commands are refused there. The daemon ships as one JavaScript file, so it can carry only runners that are a program
- * plus argv: the Landlock launcher and the macOS and Windows runners need a native executable this artifact cannot ship.
+ * plus argv: Linux uses `bwrap` and macOS uses the system `sandbox-exec`; the Landlock launcher needs a native
+ * executable this artifact cannot ship, and Windows has no runner.
  */
 const PLATFORM_RUNNERS: { readonly [platform: string]: readonly ExecHostSandboxRunner[] } = {
   linux: ['bwrap'],
+  darwin: ['seatbelt'],
 }
+
+/** The denial dialect a Seatbelt-confined command speaks: EPERM from `(deny file-write*)`. */
+const SEATBELT_DENIAL_SIGNATURES = ['operation not permitted']
+
+/** The diagnostics `sandbox-exec` prints when it cannot apply a profile, which mean the command never ran. */
+const SEATBELT_RUNNER_FAILURE_RULES = [{ fatalSignatures: ['sandbox-exec: '] }]
 
 /** Time one functional runner probe may take before that runner counts as unusable. */
 const PROBE_TIMEOUT_MS = 5000
@@ -114,6 +123,12 @@ export function probeRunner(runner: ExecHostSandboxRunner): boolean {
       })
       return probe.status === 0
     }
+    case 'seatbelt': {
+      const probe = spawnSync('sandbox-exec', [...seatbeltProfileArgs({ mode: 'read-only', workspaceRoot: '/' }), '--', 'true'], {
+        timeout: PROBE_TIMEOUT_MS, stdio: 'ignore',
+      })
+      return probe.status === 0
+    }
     case 'landlock':
       // No native launcher travels in the daemon artifact, so this runner is never usable there.
       return false
@@ -190,7 +205,8 @@ export function runSandbox(
 function sandboxUnavailable(mode: ConfinedSandboxMode, platform: string): SandboxError {
   return new SandboxError(
     `sandbox mode "${mode}" is requested on a ${platform} daemon, which has no usable sandbox runner; `
-    + 'refusing to run the command unconfined. Install bubblewrap on that host, or switch the caller to danger-full-access.',
+    + 'refusing to run the command unconfined. Install bubblewrap (Linux) or ensure sandbox-exec is usable (macOS), '
+    + 'or switch the caller to danger-full-access.',
     SANDBOX_UNAVAILABLE,
   )
 }
@@ -207,11 +223,23 @@ export function confinedExec(argv: readonly string[], run: RunSandbox): Confined
   if (run.mode === 'danger-full-access') return undefined
   const { runner } = run
   if (runner === undefined) throw sandboxUnavailable(run.mode, process.platform)
+  if (runner === 'landlock') {
+    throw runnerUnavailable('landlock', run.mode, 'the daemon artifact cannot carry the Landlock launcher')
+  }
+  const wrapped = runner === 'seatbelt'
+    ? {
+      argv: ['sandbox-exec', ...seatbeltProfileArgs(run.policy), '--', ...argv],
+      denialSignatures: SEATBELT_DENIAL_SIGNATURES,
+      runnerFailureRules: SEATBELT_RUNNER_FAILURE_RULES,
+    }
+    : {
+      argv: [...bwrapRunnerArgv(run.policy), '--', ...argv],
+      denialSignatures: BWRAP_DENIAL_SIGNATURES,
+      runnerFailureRules: BWRAP_RUNNER_FAILURE_RULES,
+    }
   const wrap: ConfinedArgv = {
-    argv: [...bwrapRunnerArgv(run.policy), '--', ...argv],
+    ...wrapped,
     enforcement: 'full',
-    denialSignatures: BWRAP_DENIAL_SIGNATURES,
-    runnerFailureRules: BWRAP_RUNNER_FAILURE_RULES,
   }
   return { run: { ...run, enforcement: 'full', runner }, wrap }
 }
