@@ -42,10 +42,17 @@ export { CREATED_RECORD, createdWorktreeSchema, worktreeProjection } from './pro
 export type { WorktreeProjectionState } from './projection.ts'
 export { WorktreeError, type WorktreeErrorCode } from './error.ts'
 
+export interface WorktreeChoice {
+  readonly enabled: boolean
+  readonly from: string | null
+}
+
 /** Worktree location, generated names, executables, subprocess resource limits, and the archive cleanup switch. */
 export interface Config {
   /** Keep every checkout when its Session is archived; editable live from the Plugins page. */
   retainOnArchive: Volatile<boolean>
+  rememberNewSessionChoice?: Volatile<boolean>
+  workspaceChoices?: Volatile<Readonly<Record<string, WorktreeChoice>>>
   /** Relative checkout pool inside the source repository. */
   directory?: string
   /** Prefix for automatically generated branch and checkout names. */
@@ -108,6 +115,11 @@ export class WorktreeService extends Service {
 
   static Config = z.object({
     retainOnArchive: z.boolean().default(false).volatile(),
+    rememberNewSessionChoice: z.boolean().default(false).volatile(),
+    workspaceChoices: z.dict(z.object({
+      enabled: z.boolean(),
+      from: z.union([z.string(), z.const(null)]),
+    })).default({}).volatile(),
     directory: z.string().default('.agents/worktrees'),
     namePrefix: z.string().default('dsh-'),
     gitCommand: z.string().default('git'),

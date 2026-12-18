@@ -5,11 +5,14 @@
  */
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { WorkspaceId, WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { bindSnapshotSelector, makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { RemoteError, type RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { en, zh } from '../src/client/locales.ts'
 import type { PanelSnapshot } from '../src/client/source.ts'
+import type { WorktreeChoice, WorktreeConfigSnapshot } from '../src/client/worktree-settings-form.ts'
 import type { WorktreeRequestResult } from '../src/client/WorktreeNameDialog.tsx'
 import { WorktreeToggle, type WorktreeToggleInjected } from '../src/client/WorktreeToggle.tsx'
 import type { ForgeCheckoutState, ForgePanelState, ForgePanelWorktree, ForgeWorktreeBases, ForgeWorktreeBlocker } from '../src/types.ts'
@@ -30,6 +33,29 @@ const BASES: ForgeWorktreeBases = {
     { name: 'upstream', repository: 'acme/demo', branches: [{ ref: 'refs/remotes/upstream/feat/y', name: 'upstream/feat/y' }] },
     { name: 'team/fork', repository: null, branches: [{ ref: 'refs/remotes/team/fork/idea', name: 'team/fork/idea' }] },
   ],
+}
+
+const SESSION_ID = 'session-one' as SessionId
+const WORKSPACE_ID = 'workspace-one' as WorkspaceId
+const WORKSPACE_VIEW: WorkspaceView = {
+  workspaceId: WORKSPACE_ID, path: '/projects/one', title: 'one', sessionIds: [SESSION_ID], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
+}
+
+type RememberSettings = Partial<{
+  retainOnArchive: boolean
+  rememberNewSessionChoice: boolean
+  workspaceChoices: Readonly<Record<string, WorktreeChoice>>
+}>
+
+function configSnapshot(settings: RememberSettings = {}): WorktreeConfigSnapshot {
+  return {
+    status: 'ready',
+    value: { retainOnArchive: false, rememberNewSessionChoice: false, workspaceChoices: {}, ...settings },
+    base: undefined,
+    user: undefined,
+    revision: 1,
+    writable: true,
+  }
 }
 
 function ok(value: ForgeWorktreeBases): RemoteResult<ForgeWorktreeBases> {
@@ -54,14 +80,23 @@ async function settle(ms = 0): Promise<void> {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
 }
 
-function option(state: ForgePanelState | null, translate = t) {
+function option(state: ForgePanelState | null, translate = t, settings: RememberSettings = {}) {
   const panel = createSnapshotStore<PanelSnapshot>({ state, disconnected: false })
   const request = vi.fn<WorktreeToggleInjected['request']>(async () => 'accepted')
   const cancel = vi.fn(async () => true)
   const bases = vi.fn<WorktreeToggleInjected['bases']>(async () => ok(BASES))
+  const saveChoice = vi.fn<WorktreeToggleInjected['saveChoice']>()
+  const worktreeConfig = createSnapshotStore<WorktreeConfigSnapshot>(configSnapshot(settings))
+  const workspaces = createSnapshotStore<WorkspaceSnapshot>({
+    items: [WORKSPACE_VIEW], archivedSessionIds: [], pinnedSessionIds: [], state: 'idle', phase: 'ready', error: null,
+  })
   const view = render(
     <WorktreeToggle
       usePanel={bindSnapshotSelector(panel)}
+      useWorktreeConfig={bindSnapshotSelector(worktreeConfig)}
+      useWorkspaces={bindSnapshotSelector(workspaces)}
+      sessionId={SESSION_ID}
+      saveChoice={saveChoice}
       request={request}
       prefixChoice={{ get: () => true, set: () => {} }}
       cancel={cancel}
@@ -83,7 +118,7 @@ function option(state: ForgePanelState | null, translate = t) {
   }
   const rows = (): string[] => screen.queryAllByRole('menuitem').map(row => row.textContent ?? '')
   const search = (): HTMLElement => screen.getByRole('searchbox', { name: en['diff.base.search'] })
-  return { view, panel, request, cancel, bases, checkbox, base, publish, rows, search }
+  return { view, panel, request, cancel, bases, saveChoice, worktreeConfig, checkbox, base, publish, rows, search }
 }
 
 /** Open the base menu and wait for its branches; returns the menu card. */
@@ -432,5 +467,24 @@ describe('WorktreeToggle branch name', () => {
   it('shows a chosen name in Chinese copy', () => {
     const b = option(editable({ request: { from: 'refs/heads/main', name: 'fix/login' } }), makeTranslate(zh))
     expect(b.base()?.textContent).toBe('fix/login · 基于 main')
+  })
+})
+
+describe('WorktreeToggle remembered choice', () => {
+  it('restores the workspace choice when the feature is on', async () => {
+    const b = option(editable(), t, {
+      rememberNewSessionChoice: true,
+      workspaceChoices: { [WORKSPACE_ID]: { enabled: true, from: 'refs/heads/release' } },
+    })
+    await vi.waitFor(() => { expect(b.request).toHaveBeenCalledWith('refs/heads/release', null) })
+  })
+
+  it('records an accepted choice and its withdrawal for the workspace', async () => {
+    const b = option(editable(), t, { rememberNewSessionChoice: true })
+    await act(async () => { fireEvent.click(b.checkbox()) })
+    await vi.waitFor(() => { expect(b.saveChoice).toHaveBeenCalledWith(WORKSPACE_ID, { enabled: true, from: 'refs/heads/main' }) })
+    b.publish(editable({ request: { from: 'refs/heads/main', name: null } }))
+    await act(async () => { fireEvent.click(b.checkbox()) })
+    await vi.waitFor(() => { expect(b.saveChoice).toHaveBeenLastCalledWith(WORKSPACE_ID, { enabled: false, from: 'refs/heads/main' }) })
   })
 })

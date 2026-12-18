@@ -19,8 +19,10 @@ export type WorktreeSettingsProps = PropsRuntime<'plugins.row.config'> & PropsLo
 export function WorktreeSettings(props: WorktreeSettingsProps) {
   const { edit, t } = props
   const id = useId()
+  const rememberId = useId()
   const state = props.useWorktreeForm(value => value)
   const changeRetention = useCallback((next: boolean): void => { edit('retainOnArchive', next ? 'true' : 'false') }, [edit])
+  const changeRemember = useCallback((next: boolean): void => { edit('rememberNewSessionChoice', next ? 'true' : 'false') }, [edit])
   if (props.view === 'summary') return t('settings.retainOnArchive.title')
   const disabled = !state.writable || state.saving
   return <SettingsForm labels={rowFormLabels(t, 'settings.unavailable')} state={state} onSave={props.save} onDiscard={props.discard}>
@@ -31,6 +33,14 @@ export function WorktreeSettings(props: WorktreeSettingsProps) {
       </div>
       <Switch checked={state.retainOnArchive.text === 'true'} disabled={disabled} label={t('settings.retainOnArchive.title')}
         onChange={changeRetention} />
+    </div>
+    <div className={css.row}>
+      <div className={css.text}>
+        <label className={css.title} htmlFor={rememberId}>{t('settings.rememberNewSessionChoice.title')}</label>
+        <p className={css.description}>{t('settings.rememberNewSessionChoice.description')}</p>
+      </div>
+      <Switch checked={state.rememberNewSessionChoice.text === 'true'} disabled={disabled} label={t('settings.rememberNewSessionChoice.title')}
+        onChange={changeRemember} />
     </div>
   </SettingsForm>
 }
