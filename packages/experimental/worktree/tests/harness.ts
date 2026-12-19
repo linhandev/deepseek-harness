@@ -19,7 +19,6 @@ import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
 import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
 import WorkingDirectoryService from '@deepseek-ai/dsh-working-directory'
 import WorktreeService from '../src/index.ts'
-import type { Config } from '../src/index.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
 const execute = promisify(execFile)
@@ -129,7 +128,7 @@ export async function repository(parent = tmpdir()): Promise<string> {
 }
 
 /** Plugin config as the schema accepts it: the volatile `retainOnArchive` is given as its plain value. */
-export type HarnessConfig = Omit<Config, 'retainOnArchive'> & { retainOnArchive?: boolean }
+export type HarnessConfig = NonNullable<Parameters<typeof WorktreeService.Config>[0]>
 
 export async function harness(root: string, config: HarnessConfig = {}, mode: SandboxMode = 'danger-full-access'): Promise<Context> {
   const ctx = new Context()

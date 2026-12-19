@@ -62,7 +62,7 @@ import type {
   ForgePanelState, ForgeProviderHostsFrame, ForgeReviewChangeRequest, ForgeReviewCountFrame,
   ForgeReviewFrame, ForgeWorktreeBases,
 } from '../src/types.ts'
-import { entry, listState, ready, snapshot, unserved } from './client-fixtures.client.ts'
+import { entry, listState, ready, snapshot, unserved, worktreeSettings } from './client-fixtures.client.ts'
 import { description, reviewed } from './review-fixtures.client.ts'
 import { brandString } from '@deepseek-ai/dsh-brand'
 
@@ -1439,7 +1439,7 @@ describe('worktree row settings', () => {
       expect(registration?.options).toMatchObject({ key: WORKTREE_ROW_KEY })
       const face = registration!.inject!() as Partial<WorktreeSettingsInjected>
       if (face.hooks === undefined || face.edit === undefined || face.save === undefined) throw new Error('expected the worktree settings face')
-      f.worktreeForm.publish({ status: 'ready', value: { retainOnArchive: false }, base: { retainOnArchive: false }, user: {}, writable: true })
+      f.worktreeForm.publish({ status: 'ready', value: worktreeSettings(), base: { retainOnArchive: false }, user: {}, writable: true })
       expect(face.hooks.worktreeForm.getSnapshot()).toMatchObject({ available: true, dirty: false, retainOnArchive: { text: 'false' } })
       face.edit('retainOnArchive', 'true')
       expect(face.hooks.worktreeForm.getSnapshot()).toMatchObject({ dirty: true, retainOnArchive: { text: 'true', overridden: true } })

@@ -50,7 +50,7 @@ export interface WorktreeToggleInjected {
 }
 
 /** Full props of the New Session option. */
-export type WorktreeToggleProps = InjectFace<WorktreeToggleInjected> & PropsLocale<typeof NS> & PropsRuntime<'conversation.hero.options'>
+export type WorktreeToggleProps = InjectFace<WorktreeToggleInjected> & PropsLocale<typeof NS> & Pick<PropsRuntime<'conversation.hero.options'>, 'useWorkspaces' | 'sessionId'>
 
 type Translate = WorktreeToggleProps['t']
 
