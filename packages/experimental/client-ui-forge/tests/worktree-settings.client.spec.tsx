@@ -6,6 +6,7 @@ import { bindSnapshotSelector, stubConfigForm } from '@deepseek-ai/dsh-client-te
 import { en } from '../src/client/locales.ts'
 import { WorktreeSettingsForm, type WorktreeSettings as WorktreeSettingsFields } from '../src/client/worktree-settings-form.ts'
 import { WorktreeSettings, type WorktreeSettingsProps } from '../src/client/WorktreeSettings.tsx'
+import { worktreeSettings } from './client-fixtures.client.ts'
 
 afterEach(cleanup)
 
@@ -30,7 +31,7 @@ it('names the switch in the summary view', () => {
 it('stages each toggle as a boolean write until save, and rejects a draft that is neither value', async () => {
   const scope = stubConfigForm<WorktreeSettingsFields>()
   scope.publish({
-    status: 'ready', value: { retainOnArchive: true }, base: { retainOnArchive: false }, user: { retainOnArchive: true }, writable: true, revision: 2,
+    status: 'ready', value: worktreeSettings({ retainOnArchive: true }), base: { retainOnArchive: false }, user: { retainOnArchive: true }, writable: true, revision: 2,
   })
   const m = mount(scope)
   try {
@@ -42,9 +43,17 @@ it('stages each toggle as a boolean write until save, and rejects a draft that i
     fireEvent.click(toggle)
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(toggle)
+    const remember = m.rendered.getByRole('switch', { name: en['settings.rememberNewSessionChoice.title'] })
+    expect(remember.getAttribute('aria-checked')).toBe('false')
+    fireEvent.click(remember)
     expect(scope.mutate).not.toHaveBeenCalled()
     fireEvent.click(m.rendered.getByRole('button', { name: en['settings.save'] }))
-    await vi.waitFor(() => { expect(scope.mutate).toHaveBeenCalledWith([{ op: 'set', path: ['retainOnArchive'], value: false }], 2) })
+    await vi.waitFor(() => {
+      expect(scope.mutate).toHaveBeenCalledWith([
+        { op: 'set', path: ['retainOnArchive'], value: false },
+        { op: 'set', path: ['rememberNewSessionChoice'], value: true },
+      ], 2)
+    })
     act(() => { m.actions.edit('retainOnArchive', 'bogus') })
     expect(m.hooks.worktreeForm.getSnapshot()).toMatchObject({ invalid: true, retainOnArchive: { text: 'bogus', invalid: true } })
     expect(m.rendered.getByRole('switch', { name: TITLE }).getAttribute('aria-checked')).toBe('false')
@@ -57,7 +66,7 @@ it('stages each toggle as a boolean write until save, and rejects a draft that i
 
 it('disables the switch while the document is read-only', () => {
   const scope = stubConfigForm<WorktreeSettingsFields>()
-  scope.publish({ status: 'ready', value: { retainOnArchive: false } })
+  scope.publish({ status: 'ready', value: worktreeSettings() })
   const m = mount(scope)
   try {
     expect(m.rendered.getByText(en['settings.readOnly'])).toBeTruthy()

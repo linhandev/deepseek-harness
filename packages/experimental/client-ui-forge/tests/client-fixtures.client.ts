@@ -9,6 +9,11 @@ import type {
   ForgeWorktreeCreation, ForgeWorktreeFailure,
 } from '../src/types.ts'
 import { en, type ForgePanelKey } from '../src/client/locales.ts'
+import type { WorktreeSettings } from '../src/client/worktree-settings-form.ts'
+
+export function worktreeSettings(overrides: Partial<WorktreeSettings> = {}): WorktreeSettings {
+  return { retainOnArchive: false, rememberNewSessionChoice: false, workspaceChoices: {}, ...overrides }
+}
 
 /** Pull request reference in `octo/demo` on github.com. */
 export function ref(number: number): ChangeRequestRef {

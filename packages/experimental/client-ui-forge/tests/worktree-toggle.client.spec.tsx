@@ -12,11 +12,11 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { RemoteError, type RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
 import { en, zh } from '../src/client/locales.ts'
 import type { PanelSnapshot } from '../src/client/source.ts'
-import type { WorktreeChoice, WorktreeConfigSnapshot } from '../src/client/worktree-settings-form.ts'
+import type { WorktreeConfigSnapshot, WorktreeSettings } from '../src/client/worktree-settings-form.ts'
 import type { WorktreeRequestResult } from '../src/client/WorktreeNameDialog.tsx'
 import { WorktreeToggle, type WorktreeToggleInjected } from '../src/client/WorktreeToggle.tsx'
 import type { ForgeCheckoutState, ForgePanelState, ForgePanelWorktree, ForgeWorktreeBases, ForgeWorktreeBlocker } from '../src/types.ts'
-import { creation, failure, ready, worktree } from './client-fixtures.client.ts'
+import { creation, failure, ready, worktree, worktreeSettings } from './client-fixtures.client.ts'
 
 afterEach(() => {
   cleanup()
@@ -41,16 +41,10 @@ const WORKSPACE_VIEW: WorkspaceView = {
   workspaceId: WORKSPACE_ID, path: '/projects/one', title: 'one', sessionIds: [SESSION_ID], createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
-type RememberSettings = Partial<{
-  retainOnArchive: boolean
-  rememberNewSessionChoice: boolean
-  workspaceChoices: Readonly<Record<string, WorktreeChoice>>
-}>
-
-function configSnapshot(settings: RememberSettings = {}): WorktreeConfigSnapshot {
+function configSnapshot(settings: Partial<WorktreeSettings> = {}): WorktreeConfigSnapshot {
   return {
     status: 'ready',
-    value: { retainOnArchive: false, rememberNewSessionChoice: false, workspaceChoices: {}, ...settings },
+    value: worktreeSettings(settings),
     base: undefined,
     user: undefined,
     revision: 1,
@@ -80,7 +74,7 @@ async function settle(ms = 0): Promise<void> {
   await act(async () => { await new Promise(resolve => setTimeout(resolve, ms)) })
 }
 
-function option(state: ForgePanelState | null, translate = t, settings: RememberSettings = {}) {
+function option(state: ForgePanelState | null, translate = t, settings: Partial<WorktreeSettings> = {}) {
   const panel = createSnapshotStore<PanelSnapshot>({ state, disconnected: false })
   const request = vi.fn<WorktreeToggleInjected['request']>(async () => 'accepted')
   const cancel = vi.fn(async () => true)
